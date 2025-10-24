@@ -1,0 +1,223 @@
+﻿<!DOCTYPE ht>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>التحقق الذكي بالصوت أو الكتابة</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Cairo", sans-serif;
+    background: radial-gradient(circle at center, #0f172a, #1e3a8a);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .container {
+    text-align: center;
+    animation: fadeIn 1s ease forwards;
+  }
+  h1 {
+    font-size: 38px;
+    margin-bottom: 25px;
+    text-shadow: 0 0 15px #3b82f6;
+  }
+  button {
+    margin: 10px;
+    padding: 15px 35px;
+    font-size: 20px;
+    border: none;
+    border-radius: 50px;
+    background: linear-gradient(90deg, #22d3ee, #3b82f6);
+    color: white;
+    cursor: pointer;
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  button:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 20px #22d3ee;
+  }
+  input {
+    padding: 12px;
+    font-size: 18px;
+    border-radius: 10px;
+    border: none;
+    text-align: center;
+    width: 200px;
+    margin-top: 10px;
+  }
+  .hidden { display: none; }
+  .reply {
+    font-size: 30px;
+    opacity: 0;
+    animation: boom 1s forwards;
+  }
+  @keyframes boom {
+    0% { transform: scale(0.5) rotate(-10deg); opacity: 0; }
+    100% { transform: scale(1.3) rotate(10deg); opacity: 1; text-shadow: 0 0 30px #f87171; }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .voice-box {
+    background: rgba(0,0,0,0.4);
+    border-radius: 20px;
+    padding: 25px;
+    border: 2px solid #22d3ee;
+    box-shadow: 0 0 25px #22d3ee;
+    animation: pulse 1.5s infinite alternate;
+  }
+  @keyframes pulse {
+    from { box-shadow: 0 0 10px #22d3ee; }
+    to { box-shadow: 0 0 30px #60a5fa; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container" id="stage1">
+  <h1>هل أنت عمرو؟</h1>
+  <button id="yesBtn">نعم ✅</button>
+  <button id="noBtn">لا ❌</button>
+</div>
+
+<div class="container hidden" id="birthStage">
+  <h1>🎂 اكتب تاريخ ميلادك بدون فواصل</h1>
+  <input type="text" id="birthInput" placeholder="مثلاً: 2762013">
+  <button id="birthBtn">إرسال</button>
+</div>
+
+<div class="container hidden" id="voiceStage">
+  <h1>🎤 قل الجملة التالية بصوت واضح</h1>
+  <div class="voice-box">
+    <p>🗣️ "انت مش هاممني"</p>
+    <button id="startVoiceBtn">ابدأ التسجيل</button>
+    <p id="voiceStatus">في انتظارك...</p>
+  </div>
+  <div id="textBackup" class="hidden">
+    <h2✍️ اكتب بدلًا من الكلام</h2>
+    <input type="text" id="backupInput" placeholder="اكتب أنا آسف">
+    <button id="backupBtn">تحقق</button>
+  </div>
+</div>
+
+<div class="container hidden" id="finalStage">
+  <h1>💔 مش مسامحك</h1>
+  <button id="apologizeBtn">هتأسف 😔</button>
+  <button id="seeYouBtn">كسمك يالا 😏</button>
+  <div id="replyBox"></div>
+</div>
+
+<script>
+  const yesBtn = document.getElementById("yesBtn");
+  const noBtn = document.getElementById("noBtn");
+  const stage1 = document.getElementById("stage1");
+  const birthStage = document.getElementById("birthStage");
+  const birthInput = document.getElementById("birthInput");
+  const birthBtn = document.getElementById("birthBtn");
+  const voiceStage = document.getElementById("voiceStage");
+  const startVoiceBtn = document.getElementById("startVoiceBtn");
+  const voiceStatus = document.getElementById("voiceStatus");
+  const textBackup = document.getElementById("textBackup");
+  const backupInput = document.getElementById("backupInput");
+  const backupBtn = document.getElementById("backupBtn");
+  const finalStage = document.getElementById("finalStage");
+  const replyBox = document.getElementById("replyBox");
+
+  let voiceAttempts = 0;
+
+  yesBtn.onclick = () => {
+    stage1.classList.add("hidden");
+    birthStage.classList.remove("hidden");
+  };
+
+  noBtn.onclick = () => {
+    stage1.classList.add("hidden");
+    birthStage.classList.remove("hidden");
+  };
+
+  birthBtn.onclick = () => {
+    if (birthInput.value.trim() === "2762013") {
+      birthStage.classList.add("hidden");
+      voiceStage.classList.remove("hidden");
+    } else {
+      alert("❌ تاريخ خاطئ!");
+    }
+  };
+
+  // 🎤 التعرف على الصوت
+  startVoiceBtn.onclick = () => {
+    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      alert("المتصفح لا يدعم التعرف على الصوت 🎙️");
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = "ar-EG";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
+
+    voiceStatus.textContent = "🎧 جاري الاستماع... قل: انت مش هاممني";
+    startVoiceBtn.disabled = true;
+
+    recognition.start();
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript.trim();
+      voiceStatus.innerHTML = `✅ سمعت: "${transcript}"`;
+
+      if (transcript.includes("مش هاممني") || transcript.includes("انت مش هاممني")) {
+        setTimeout(() => {
+          voiceStage.classList.add("hidden");
+          finalStage.classList.remove("hidden");
+          document.body.style.background = "radial-gradient(circle, #991b1b, #000)";
+        }, 1500);
+      } else {
+        voiceAttempts++;
+        if (voiceAttempts >= 2) {
+          voiceStatus.innerHTML += "<br>🎤 الصوت غير واضح، يمكنك الكتابة بدلًا من ذلك.";
+          textBackup.classList.remove("hidden");
+        } else {
+          voiceStatus.innerHTML += "<br>❌ الجملة غير صحيحة، حاول مرة أخرى.";
+          startVoiceBtn.disabled = false;
+        }
+      }
+    };
+
+    recognition.onerror = () => {
+      voiceAttempts++;
+      voiceStatus.textContent = "❌ لم يتم سماعك بشكل صحيح، حاول مجددًا.";
+      startVoiceBtn.disabled = false;
+      if (voiceAttempts >= 2) {
+        textBackup.classList.remove("hidden");
+      }
+    };
+  };
+
+  //✍️ تحقق بالكتابة
+  backupBtn.onclick = () => {
+    if (backupInput.value.trim() === "أنا آسف" || backupInput.value.trim() === "انا اسف") {
+      voiceStage.classList.add("hidden");
+      finalStage.classList.remove("hidden");
+      document.body.style.background = "radial-gradient(circle, #991b1b, #000)";
+    } else {
+      alert("❌ لازم تكتب: أنا آسف");
+    }
+  };
+
+  document.getElementById("apologizeBtn").onclick = () => {
+    replyBox.innerHTML = "<div class='reply'>😐 وأنا لا...</div>";
+  };
+  document.getElementById("seeYouBtn").onclick = () => {
+    replyBox.innerHTML = "<div class='reply'>💨ينعل دين امك يا ابن المتناكه!</div>";
+  };
+</script>
+
+</body>
+</html>ml
